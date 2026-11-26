@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STRIKE OPS // Tactical Web FPS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Fullscreen Screen Effects -->
+    <div id="flash-overlay"></div>
+    <div id="hurt-overlay">
+      <div id="hurt-arrow"></div>
+    </div>
+    <div id="scope-overlay" class="hidden">
+      <div class="scope-ring">
+        <div class="scope-line-h"></div>
+        <div class="scope-line-v"></div>
+        <div class="scope-dot"></div>
+      </div>
+    </div>
+
+    <!-- In-Game Tactical HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Tactical Radar & Zone Callout -->
+      <div id="radar-panel">
+        <canvas id="minimap-canvas" width="204" height="204"></canvas>
+        <div id="zone-callout">MID</div>
+        <div id="buy-zone-badge" class="hidden">BUY ZONE [B]</div>
+      </div>
+
+      <!-- Top Center: Scoreboard Strip & Round Timer -->
+      <div id="top-bar">
+        <div id="ct-strip" class="team-strip ct"></div>
+        <div id="match-clock-box">
+          <div class="score-row">
+            <span id="score-ct" class="score ct">0</span>
+            <span id="round-clock" class="clock">01:55</span>
+            <span id="score-t" class="score t">0</span>
+          </div>
+          <div id="round-sublabel" class="round-sub">ROUND 1</div>
+          <div id="bomb-hud-badge" class="hidden">C4 PLANTED</div>
+        </div>
+        <div id="t-strip" class="team-strip t"></div>
+      </div>
+
+      <!-- Top Right: Kill Feed -->
+      <div id="killfeed"></div>
+
+      <!-- Center: Crosshair, Hitmarker & Action Prompts -->
+      <div id="crosshair">
+        <div class="ch-arm ch-top"></div>
+        <div class="ch-arm ch-bottom"></div>
+        <div class="ch-arm ch-left"></div>
+        <div class="ch-arm ch-right"></div>
+        <div class="ch-dot"></div>
+      </div>
+
+      <div id="hitmarker" class="hidden">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <div id="center-prompts">
+        <div id="spectate-banner" class="hidden">SPECTATING: <span id="spectate-name"></span></div>
+        <div id="action-hint" class="hidden"></div>
+        <div id="progress-box" class="hidden">
+          <div id="progress-label">PLANTING C4...</div>
+          <div class="progress-track"><div id="progress-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Round Win / Bomb Banner -->
+      <div id="round-banner" class="hidden">
+        <div id="banner-title">COUNTER-TERRORISTS WIN</div>
+        <div id="banner-sub">ALL TERRORISTS ELIMINATED</div>
+      </div>
+
+      <!-- Bottom Left: Vitals & Cash -->
+      <div id="vitals-panel">
+        <div class="cash-row">
+          <span id="hud-money">$800</span>
+          <span id="hud-gear-icons"></span>
+        </div>
+        <div class="vitals-row">
+          <div class="vital-block">
+            <span class="vital-icon">+</span>
+            <span id="hud-hp" class="vital-val">100</span>
+          </div>
+          <div class="vital-block armor">
+            <span id="hud-armor-icon" class="vital-icon">&#9635;</span>
+            <span id="hud-armor" class="vital-val">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Ammo & Weapon Slots -->
+      <div id="weapon-panel">
+        <div id="slot-list"></div>
+        <div class="ammo-row">
+          <span id="hud-weapon-name">USP-S</span>
+          <span class="ammo-nums">
+            <strong id="hud-ammo">12</strong>
+            <span class="ammo-sep">/</span>
+            <span id="hud-reserve">24</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Click-to-Lock Aim Prompt -->
+      <div id="lock-hint">
+        Click anywhere to lock mouse aim &bull; [B] Buy &bull; [Tab] Scoreboard &bull; [P] Pause
+      </div>
+    </div>
+
+    <!-- Buy Menu Overlay ([B]) -->
+    <div id="buy-menu" class="modal hidden">
+      <div class="buy-window">
+        <div class="buy-header">
+          <div>
+            <h2>TACTICAL BUY MENU</h2>
+            <span id="buy-status-msg" class="buy-status">Select equipment or press number keys</span>
+          </div>
+          <div class="buy-header-right">
+            <span id="buy-cash">$800</span>
+            <button id="btn-autobuy" class="btn-secondary">AUTO-BUY [F1]</button>
+            <button id="btn-close-buy" class="btn-secondary">CLOSE [B]</button>
+          </div>
+        </div>
+        <div id="buy-grid" class="buy-grid"></div>
+      </div>
+    </div>
+
+    <!-- Scoreboard Overlay ([Tab]) -->
+    <div id="scoreboard" class="modal hidden">
+      <div class="score-window">
+        <div class="score-header">
+          <span>STRIKE OPS // <strong id="sb-map">de_sandstorm</strong></span>
+          <span id="sb-score">CT 0 : 0 T</span>
+        </div>
+        <div class="sb-columns">
+          <div class="sb-team">
+            <h3 class="ct-title">COUNTER-TERRORISTS</h3>
+            <table>
+              <thead><tr><th>PLAYER</th><th>K</th><th>D</th><th>A</th><th>DMG</th><th>$</th></tr></thead>
+              <tbody id="sb-ct-body"></tbody>
+            </table>
+          </div>
+          <div class="sb-team">
+            <h3 class="t-title">TERRORISTS</h3>
+            <table>
+              <thead><tr><th>PLAYER</th><th>K</th><th>D</th><th>A</th><th>DMG</th><th>$</th></tr></thead>
+              <tbody id="sb-t-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Menu / Lobby -->
+    <div id="main-menu" class="modal">
+      <div class="lobby-card">
+        <div class="lobby-brand">
+          <div class="brand-badge">WEBGL2 TACTICAL FPS</div>
+          <h1>STRIKE<span>OPS</span></h1>
+          <p>Counter-Strike inspired 5v5 Bomb Defusal &amp; Deathmatch on <code>de_sandstorm</code></p>
+        </div>
+
+        <div class="lobby-grid">
+          <div class="lobby-section">
+            <label>GAME MODE</label>
+            <div class="segmented" id="opt-mode">
+              <button data-val="defusal" class="active">Bomb Defusal</button>
+              <button data-val="deathmatch">Deathmatch</button>
+              <button data-val="practice">Aim Practice</button>
+            </div>
+
+            <label>JOIN TEAM</label>
+            <div class="segmented" id="opt-team">
+              <button data-val="CT" class="active ct-btn">Counter-Terrorists</button>
+              <button data-val="T" class="t-btn">Terrorists</button>
+            </div>
+
+            <div class="two-col">
+              <div>
+                <label>BOT DIFFICULTY</label>
+                <select id="opt-diff">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                  <option value="expert">Expert</option>
+                </select>
+              </div>
+              <div>
+                <label>TEAM SIZE</label>
+                <select id="opt-size">
+                  <option value="3">3 v 3</option>
+                  <option value="5" selected>5 v 5</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div>
+                <label>SENSITIVITY (<span id="sens-val">2.2</span>)</label>
+                <input id="opt-sens" type="range" min="0.5" max="6.0" step="0.1" value="2.2" />
+              </div>
+              <div>
+                <label>AUDIO VOLUME (<span id="vol-val">55%</span>)</label>
+                <input id="opt-vol" type="range" min="0" max="100" step="5" value="55" />
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div>
+                <label>CROSSHAIR COLOR</label>
+                <select id="opt-ch-color">
+                  <option value="#39ff7a" selected>Classic Green</option>
+                  <option value="#00e5ff">Cyan</option>
+                  <option value="#ffe600">Yellow</option>
+                  <option value="#ff3d5a">Red</option>
+                  <option value="#ffffff">White</option>
+                </select>
+              </div>
+              <div>
+                <label>MATCH LENGTH</label>
+                <select id="opt-rounds">
+                  <option value="5">Short (First to 5)</option>
+                  <option value="8" selected>Standard (First to 8)</option>
+                  <option value="13">Competitive (First to 13)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="lobby-section controls-box">
+            <h3>TACTICAL CONTROLS</h3>
+            <ul>
+              <li><span>Move / Jump</span><b>W A S D / Space</b></li>
+              <li><span>Silent Walk / Crouch</span><b>Shift / Ctrl or C</b></li>
+              <li><span>Fire / AWP Scope (Stab)</span><b>Left / Right Click</b></li>
+              <li><span>Reload / Inspect</span><b>R / F</b></li>
+              <li><span>Weapons / Nades / C4</span><b>1 2 3 4 5 &bull; Q</b></li>
+              <li><span>Buy Menu / Auto-Buy</span><b>B / F1</b></li>
+              <li><span>Plant / Defuse C4</span><b>Hold E</b></li>
+              <li><span>Drop Weapon / Scoreboard</span><b>G / Hold Tab</b></li>
+            </ul>
+            <button id="btn-play" class="btn-primary">DEPLOY TO DE_SANDSTORM</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause-menu" class="modal hidden">
+      <div class="pause-card">
+        <h2>MATCH PAUSED</h2>
+        <label>MOUSE SENSITIVITY (<span id="pause-sens-val">2.2</span>)</label>
+        <input id="pause-sens" type="range" min="0.5" max="6.0" step="0.1" value="2.2" />
+        <label>MASTER VOLUME (<span id="pause-vol-val">55%</span>)</label>
+        <input id="pause-vol" type="range" min="0" max="100" step="5" value="55" />
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary">RESUME MATCH</button>
+          <button id="btn-switch-team" class="btn-secondary">SWITCH TEAM</button>
+          <button id="btn-restart" class="btn-secondary">RESTART MATCH</button>
+          <button id="btn-main-menu" class="btn-danger">EXIT TO LOBBY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="src/math.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/weapons.js"></script>
+  <script defer src="src/textures.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/map.js"></script>
+  <script defer src="src/ai.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
